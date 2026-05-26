@@ -1,0 +1,4 @@
+credentials.json.json
+google/drive/credentials.json.json
+*.pyc
+__pycache__/

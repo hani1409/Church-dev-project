@@ -1,0 +1,55 @@
+import os
+import pickle
+from google_auth_oauthlib.flow import InstalledAppFlow
+from google.auth.transport.requests import Request
+from googleapiclient.discovery import build
+
+# If modifying these scopes, delete the file token.pickle.
+SCOPES = ['https://www.googleapis.com/auth/drive']
+
+def get_service():
+    creds = None
+    if os.path.exists('token.pickle'):
+        with open('token.pickle', 'rb') as token:
+            creds = pickle.load(token)
+    if not creds or not creds.valid:
+        if creds and creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        else:
+            flow = InstalledAppFlow.from_client_secrets_file('credentials.json', SCOPES)
+            creds = flow.run_local_server(port=0)
+        with open('token.pickle', 'wb') as token:
+            pickle.dump(creds, token)
+    return build('drive', 'v3', credentials=creds)
+
+def organize_drive():
+    service = get_service()
+
+    # Define your mapping: Extension -> Folder Name
+    mapping = {
+        'pdf': 'Documents/PDFs',
+        'jpg': 'Media/Photos',
+        'png': 'Media/Photos',
+        'mp4': 'Media/Videos',
+        'zip': 'Archives'
+    }
+
+    # 1. List files in the root (or a specific folder)
+    results = service.files().list(
+        pageSize=100, fields="nextPageToken, files(id, name, mimeType, fileExtension)").execute()
+    items = results.get('files', [])
+
+    if not items:
+        print('No files found.')
+        return
+
+    for item in items:
+        ext = item.get('fileExtension', '').lower()
+        if ext in mapping:
+            target_folder = mapping[ext]
+            print(f"File {item['name']} ({ext}) should move to {target_folder}")
+            # Logic to find or create target_folder and use service.files().update() 
+            # with 'addParents' and 'removeParents' parameters would go here.
+
+if __name__ == '__main__':
+    organize_drive()
